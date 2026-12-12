@@ -1,0 +1,46 @@
+name: Validate Auto Order Tester
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Check Python syntax
+        run: |
+          python -m py_compile app.py auto_data_generator.py smart_memory.py
+
+      - name: Validate bundled datasets and generator
+        run: |
+          python - <<'PY'
+          from auto_data_generator import AlgerianDataGenerator
+          generator = AlgerianDataGenerator()
+          rows = generator.generate_rows(5, detailed=True)
+          assert len(rows) == 5
+          assert all(row.get("name") and row.get("phone") and row.get("wilaya") and row.get("commune") for row in rows)
+          print(f"Dataset validation passed; generated {len(rows)} local synthetic sample rows.")
+          PY
+
+      - name: Install Chromium for Playwright
+        run: |
+          python -m playwright install --with-deps chromium
